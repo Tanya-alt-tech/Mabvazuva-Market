@@ -368,6 +368,30 @@ function foundingNote() {
 }
 
 /* ---------------- pages ---------------- */
+const CAT_EMOJI = { lessons: '📚', food: '🍰', home: '🔧', beauty: '💇', cars: '🚗', fitness: '🏋️', kids: '🧸', events: '🎉', pro: '💼', other: '✨' };
+const CAT_TINT = { lessons: '#E7E0FF', food: '#FFE9C2', home: '#D7F0FF', beauty: '#FFD8E4', cars: '#D9F7E5', fitness: '#FFE2D2', kids: '#E7F6D9', events: '#F6E0FF', pro: '#E0ECFF', other: '#FFF0C2' };
+const POP_COLORS = ['var(--jac)', 'var(--ember)', 'var(--sky)', 'var(--green)'];
+const photo1 = b => (b.photos || [])[0];
+// cinematic photo layer: the business's own photo, or a green panel with their initials
+function cphoto(b, cls) {
+  const u = photo1(b);
+  return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy">`
+    : `<span class="${cls} noimg" aria-hidden="true">${esc(mono(b.name))}</span>`;
+}
+// a few truthful "what's happening" lines for the ticker, built from real data
+function tickerItems(list, totalContacts) {
+  const items = [];
+  const newest = list.filter(isNew).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+  if (newest) items.push(`✨ ${esc(newest.name)} just joined`);
+  if (totalContacts) items.push(`💬 ${totalContacts} ${totalContacts === 1 ? 'chat' : 'chats'} this week`);
+  const top = list.filter(b => rating(b)).sort((a, b) => rating(b) - rating(a))[0];
+  if (top) items.push(`⭐ ${esc(top.name)} rated ${rating(top).toFixed(1)}`);
+  const deal = list.find(b => b.deal && b.plan !== 'starter');
+  if (deal) items.push(`🔥 ${esc(deal.deal)}`);
+  items.push(`📍 ${list.length} ${list.length === 1 ? 'business' : 'businesses'} live in Mabvazuva`);
+  return items;
+}
+
 function home() {
   const list = approved(), feat = featuredList();
   const fresh = list.filter(isNew).slice(0, 4);
@@ -375,45 +399,55 @@ function home() {
   const revs = DB.reviews.filter(r => { const b = byId(r.business_id); return b && b.status === 'approved' && b.plan !== 'starter'; }).slice(0, 3);
   const totalContacts = list.reduce((a, b) => a + contacts(b), 0);
   const counts = {}; list.forEach(b => { counts[b.cat] = (counts[b.cat] || 0) + 1; });
+  const verified = list.filter(b => b.verified).length;
+  const spot = feat[0];
+  const featIds = new Set(feat.map(b => b.id));
+  const pop = list.filter(b => !featIds.has(b.id)).sort((a, b) => (contacts(b) - contacts(a)) || ((rating(b) || 0) - (rating(a) || 0))).slice(0, 4);
+  const ticks = tickerItems(list, totalContacts);
 
   return `
-  <section class="hero hero-photo">
-    <div class="wrap hero-in">
-      <p class="greet">${greeting()}, Mabvazuva</p>
-      <h1>Welcome home. Everything you need is inside the gate.</h1>
-      <p class="hero-sub">Bakers, tutors, plumbers and stylists, run by your neighbours and the people they trust. Find one, tap once, chat on WhatsApp.</p>
-      <form class="search" data-form="search" role="search">
-        <label class="sr" for="q">What do you need today?</label>
-        <input id="q" name="q" type="search" placeholder="What do you need today?" autocomplete="off">
-        <button class="btn btn-brass" type="submit">Search</button>
-      </form>
-      <p class="quick">${window.MM_QUICK.map(q => `<a href="#/browse?q=${encodeURIComponent(q)}">${esc(q)}</a>`).join('')}</p>
-      ${list.length >= 5 ? `<dl class="hero-stats">
-        <div><dt>${list.length}</dt><dd>businesses listed</dd></div>
-        ${totalContacts ? `<div><dt>${totalContacts}</dt><dd>${totalContacts === 1 ? 'neighbour' : 'neighbours'} made contact this week</dd></div>` : ''}
-        ${list.filter(b => b.verified).length ? `<div><dt>${list.filter(b => b.verified).length}</dt><dd>run by verified residents</dd></div>` : ''}
-      </dl>` : ''}
-    </div>
-  </section>
-
-  <div class="wrap">
-    <div id="install-slot"></div>
-    ${totalContacts && list.length < 5 ? `<p class="pulse">${plural(totalContacts, 'neighbour', 'neighbours')} contacted a Mabvazuva business through this site in the last 7 days.</p>` : ''}
-
-    <section class="sec">
-      ${head('Browse by what you need', '#/browse', 'See everything')}
-      <ul class="cats">${CATS.map(c => `<li><a href="#/browse?cat=${c.id}"><span>${esc(c.name)}</span><span class="count">${counts[c.id] || 0}</span></a></li>`).join('')}</ul>
+  <div class="wrap home">
+    <section class="chero">
+      <img class="chero-img" src="hero.jpg" alt="" ${list.length ? '' : 'loading="lazy"'}>
+      <div class="chero-grade"></div>
+      <div class="chero-sweep"></div>
+      <div class="chero-in">
+        <p class="chero-kick">${greeting()}, Mabvazuva</p>
+        <h1 class="chero-h"><span class="ln"><i>Everything you need</i></span><span class="ln"><i>is <em>inside the gate.</em></i></span></h1>
+        <p class="chero-sub">Bakers, tutors, plumbers and stylists, run by neighbours you trust. Find one, tap once, chat on WhatsApp.</p>
+        <form class="search chero-search" data-form="search" role="search">
+          <label class="sr" for="q">What do you need today?</label>
+          <input id="q" name="q" type="search" placeholder="What do you need today?" autocomplete="off">
+          <button class="btn btn-brass" type="submit">Search</button>
+        </form>
+        <p class="quick chero-quick">${window.MM_QUICK.map(q => `<a href="#/browse?q=${encodeURIComponent(q)}">${esc(q)}</a>`).join('')}</p>
+      </div>
     </section>
 
-    ${feat.length ? `<section class="sec">
-      ${head('Featured in Mabvazuva')}
-      <div class="feat">${feat.map(b => `
-        <a class="feat-card" href="#/b/${esc(b.id)}">
-          ${plaque(b, 'plaque-lg')}
-          <span class="feat-name">${esc(b.name)}</span>
-          <span class="feat-tag">${esc(b.tagline)}</span>
-          <span class="feat-meta">${tick(b)} ${starText(b)}</span>
-        </a>`).join('')}</div>
+    <div class="chips"><div class="chiptrack">
+      ${[0, 1].map(dup => CATS.map(c => `<a class="chip"${dup ? ' aria-hidden="true" tabindex="-1"' : ''} href="#/browse?cat=${c.id}"><span class="e" style="background:${CAT_TINT[c.id] || '#FFF0C2'}">${CAT_EMOJI[c.id] || '✨'}</span>${esc(c.name)}</a>`).join('')).join('')}
+    </div></div>
+
+    ${ticks.length >= 2 ? `<div class="ticker"><div class="tktrack">
+      ${[0, 1].map(dup => ticks.map(t => `<span${dup ? ' aria-hidden="true"' : ''}>${t}</span>`).join('')).join('')}
+    </div></div>` : ''}
+
+    <div id="install-slot"></div>
+
+    ${spot ? `<section class="sec chero-feat-sec">
+      <div class="sec-head"><h2>★ Featured this week</h2><a href="#/browse">See all</a></div>
+      <div class="scene"><a class="cfeat" href="#/b/${esc(spot.id)}" data-tilt>
+        ${cphoto(spot, 'cfeat-img')}
+        <div class="cfeat-veil"></div>
+        <div class="cfeat-sweep"></div>
+        <span class="cfeat-rank">#1 this week</span>
+        ${spot.verified ? '<span class="cfeat-vf">✓ Verified</span>' : ''}
+        <div class="cfeat-body">
+          <h3>${esc(spot.name)}</h3>
+          <p>${esc(spot.tagline)}</p>
+          <span class="cfeat-cta">Open &amp; chat →</span>
+        </div>
+      </a></div>
     </section>` : ''}
 
     ${!list.length && DB.loading ? `<section class="sec empty"><p class="loading-dots">Finding your neighbours…</p></section>` : ''}
@@ -422,6 +456,28 @@ function home() {
       <p>Run a business in Mabvazuva? Be the name everyone sees first.</p>
       <a class="btn btn-green" href="#/join">List your business free</a>
     </section>` : ''}
+
+    ${pop.length >= 2 ? `<section class="sec">
+      <div class="sec-head"><h2>Popular now</h2><a href="#/browse">Tap a card to flip</a></div>
+      <div class="popgrid">${pop.map((b, i) => `
+        <div class="flip" data-act="flip"><div class="fin">
+          <div class="face front">
+            <div class="front-ph">${cphoto(b, 'front-img')}${isNew(b) ? '<span class="rib" style="background:var(--jac)">NEW</span>' : b.deal && b.plan !== 'starter' ? '<span class="rib" style="background:var(--ember)">DEAL</span>' : rating(b) ? `<span class="rib" style="background:var(--sky)">★ ${rating(b).toFixed(1)}</span>` : ''}</div>
+            <div class="front-b"><h3>${esc(b.name)}</h3><div class="front-cat">${esc(catName(b.cat))}</div></div>
+            <span class="flipcue">tap ↻</span>
+          </div>
+          <div class="face back" style="background:linear-gradient(145deg, ${POP_COLORS[i % POP_COLORS.length]}, rgba(0,0,0,.28))">
+            <div><div class="back-t">${esc(b.name)}</div><div class="back-deal">${esc(b.deal || b.tagline)}</div>${rating(b) ? `<div class="back-rate">★ ${rating(b).toFixed(1)} · ${plural(reviewsOf(b).length, 'review', 'reviews')}</div>` : ''}</div>
+            <div><a class="back-go" href="#/b/${esc(b.id)}">Open business →</a><div class="back-tap">tap to flip back</div></div>
+          </div>
+        </div></div>`).join('')}</div>
+    </section>` : ''}
+
+    ${list.length >= 5 ? `<div class="cstats">
+      <div class="cstat c1"><b>${list.length}</b><span>businesses</span></div>
+      ${totalContacts ? `<div class="cstat c2"><b>${totalContacts}</b><span>chats this week</span></div>` : ''}
+      ${verified ? `<div class="cstat c3"><b>${verified}</b><span>verified residents</span></div>` : ''}
+    </div>` : ''}
 
     ${fresh.length ? `<section class="sec">${head('New this week', '#/browse', 'All businesses')}<div class="rows">${fresh.map(row).join('')}</div></section>` : ''}
 
@@ -1162,6 +1218,29 @@ function startRotators() {
     });
   }, 3200);
 }
+// homepage flourishes: pause the chip loop while touched, gentle tilt on the featured card
+function homeFx() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const chips = document.querySelector('.chips'), track = document.querySelector('.chiptrack');
+  if (chips && track) {
+    const hold = () => track.classList.add('hold'), go = () => track.classList.remove('hold');
+    chips.addEventListener('pointerdown', hold); chips.addEventListener('pointerenter', hold);
+    chips.addEventListener('pointerup', go); chips.addEventListener('pointerleave', go); chips.addEventListener('pointercancel', go);
+  }
+  const feat = document.querySelector('[data-tilt]');
+  if (feat) {
+    feat.addEventListener('pointermove', e => {
+      const r = feat.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
+      feat.style.transform = `perspective(1000px) rotateY(${nx * 7}deg) rotateX(${-ny * 7}deg)`;
+    });
+    feat.addEventListener('pointerleave', () => { feat.style.transform = ''; });
+    window.addEventListener('deviceorientation', e => {
+      if (e.gamma == null || !document.body.contains(feat)) return;
+      const nx = Math.max(-1, Math.min(1, e.gamma / 24)), ny = Math.max(-1, Math.min(1, (e.beta - 45) / 24));
+      feat.style.transform = `perspective(1000px) rotateY(${nx * 6}deg) rotateX(${-ny * 6}deg)`;
+    });
+  }
+}
 async function render(keepScroll) {
   const h = location.hash.replace(/^#\/?/, ''), cut = h.indexOf('?');
   const path = cut < 0 ? h : h.slice(0, cut), params = new URLSearchParams(cut < 0 ? '' : h.slice(cut + 1));
@@ -1176,6 +1255,7 @@ async function render(keepScroll) {
   document.body.classList.toggle('has-sticky', !!$('.sticky-wa'));
   fillInstall();
   startRotators();
+  homeFx();
   document.title = ($('#app h1') ? $('#app h1').textContent + ' | ' : '') + C.siteName;
   if (!keepScroll) window.scrollTo(0, 0);
   if (params.get('pay') && $('#pay') && $('#pay').scrollIntoView) $('#pay').scrollIntoView({ block: 'start' });
@@ -1283,6 +1363,7 @@ async function afterSignIn() {
 
 /* ---------------- buttons ---------------- */
 const acts = {
+  flip(t, e) { if (e && e.target.closest('a')) return; t.classList.toggle('on'); },
   wa(t) { api.hit(t.dataset.id, 'wa').catch(() => {}); },
   'wa-preview'(t) { api.hit(t.dataset.id, 'wa'); toast('Sample listing. On a real listing this opens a WhatsApp chat with the owner.'); },
   'join-back'() { J.step = Math.max(1, J.step - 1); render(); },
@@ -1378,7 +1459,7 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('click', async e => {
   const t = e.target.closest('[data-act]'); if (!t) return;
-  try { await acts[t.dataset.act](t); } catch (err) { toast(nice(err)); }
+  try { await acts[t.dataset.act](t, e); } catch (err) { toast(nice(err)); }
 });
 document.addEventListener('change', async e => {
   const t = e.target.closest('[data-change]'); if (!t) return;
